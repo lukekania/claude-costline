@@ -5,7 +5,9 @@
 # cost Claude Code itself reports (cost.total_cost_usd) in $COSTLINE_DIR/sessions/<session_id>.json.
 # Those records are what make project totals survive Claude Code's transcript cleanup.
 #
-# Line: model | directory | git branch (+worktree) | context used | session cost (+ project total) | duration
+# Line: model | directory | git branch (+worktree) | context used | usage limits | session cost (+ project total) | duration
+# Usage limits (5-hour and weekly, with time until reset) show only when Claude Code sends rate_limits:
+# subscribers, after the first API response of a session.
 #
 # Environment:
 #   COSTLINE_DIR    data directory, default ~/.claude/costs
@@ -15,7 +17,9 @@ data="${COSTLINE_DIR:-$HOME/.claude/costs}"
 sessions="$data/sessions"
 input=$(cat)
 
-IFS=$'\x1f' read -r model dir projdir wt pct cost ms sid < <(printf '%s' "$input" | jq -r '[
+IFS=$'\x1f' read -r model dir projdir wt pct cost ms sid l5 r5 l7 r7 < <(printf '%s' "$input" | jq -r '
+def n: if type == "number" then floor else "" end;
+[
   (.model.display_name // "?"),
   (.workspace.current_dir // .cwd // ""),
   (.workspace.project_dir // .cwd // .workspace.current_dir // ""),
@@ -23,7 +27,9 @@ IFS=$'\x1f' read -r model dir projdir wt pct cost ms sid < <(printf '%s' "$input
   (.context_window.used_percentage // 0 | floor),
   (.cost.total_cost_usd // 0),
   (.cost.total_duration_ms // 0),
-  (.session_id // "")
+  (.session_id // ""),
+  (.rate_limits.five_hour.used_percentage | n), (.rate_limits.five_hour.resets_at | n),
+  (.rate_limits.seven_day.used_percentage | n), (.rate_limits.seven_day.resets_at | n)
 ] | map(tostring) | join("\u001f")')
 projkey=$(printf '%s' "$projdir" | sed 's/[^A-Za-z0-9]/-/g')
 
@@ -75,9 +81,23 @@ if [ -n "$dir" ] && git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&
 fi
 short="${dir/#$HOME/~}"
 
-if   [ "$pct" -ge 80 ]; then ctxcol=$red
-elif [ "$pct" -ge 50 ]; then ctxcol=$amber
-else ctxcol=$green; fi
+pctcol() { if [ "$1" -ge 80 ]; then printf %s "$red"; elif [ "$1" -ge 50 ]; then printf %s "$amber"; else printf %s "$green"; fi; }
+ctxcol=$(pctcol "$pct")
+
+# Usage limits: "5h 23% (1h12m) · 7d 41% (3d4h)"; a window Claude Code did not send is left out.
+if [ "${COSTLINE_ASCII:-0}" = 1 ]; then i_lim="lim"; else i_lim=$'\xf3\xb0\x93\x85'; fi   # nf-md-speedometer
+limits=""; now=$(date +%s)
+add_limit() { # add_limit <label> <used percentage> <resets_at epoch seconds>
+  [ -n "$2" ] || return 0
+  local left="" s=$(( ${3:-0} - now ))
+  if   [ "$s" -ge 86400 ]; then left=" ${dim}($(( s / 86400 ))d$(( s % 86400 / 3600 ))h)${reset}"
+  elif [ "$s" -ge 3600 ];  then left=" ${dim}($(( s / 3600 ))h$(( s % 3600 / 60 ))m)${reset}"
+  elif [ "$s" -gt 0 ];     then left=" ${dim}($(( s / 60 ))m)${reset}"; fi
+  [ -n "$limits" ] && limits="$limits ${dim}${dot}${reset} "
+  limits="$limits$(pctcol "$2")$1 $2%${reset}$left"
+}
+add_limit 5h "$l5" "$r5"
+add_limit 7d "$l7" "$r7"
 
 mins=$(( ms / 60000 ))
 if [ "$mins" -ge 60 ]; then dur="$(( mins / 60 ))h $(( mins % 60 ))m"; else dur="${mins}m"; fi
@@ -92,6 +112,7 @@ out="$out${sep}${text}${i_dir} ${short}${reset}"
 [ -n "$branch" ] && out="$out${sep}${purple}${i_git} ${branch}${reset}"
 [ -n "$wt" ] && out="$out ${dim}(wt:${wt})${reset}"
 out="$out${sep}${ctxcol}${i_ctx} ${pct}%${reset}"
+[ -n "$limits" ] && out="$out${sep}${dim}${i_lim}${reset} ${limits}"
 out="$out${sep}${green}${i_cost} ${costfmt}${reset}"
 [ -n "$projfmt" ] && out="$out ${dim}${dot} proj ${projfmt}${reset}"
 out="$out${sep}${dim}${i_time} ${dur}${reset}"
