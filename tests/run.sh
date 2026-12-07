@@ -42,6 +42,13 @@ check "unchanged cost does not rewrite the record" test "$before" = "$after"
 out=$(payload s1 /p/a 0.1 | COSTLINE_ASCII=1 "$sl" | strip)
 check "ascii mode emits only ascii" bash -c '[ -z "$(printf %s "$1" | LC_ALL=C tr -d "[:print:]")" ]' _ "$out"
 check "ascii mode still renders cost" grep -q '\$0.10' <<<"$out"
+check "no limits segment without rate_limits" bash -c '! grep -q "5h\|7d" <<<"$1"' _ "$out"
+out=$(payload s1 /p/a 0.1 | jq -c --argjson now "$(date +%s)" '. + {rate_limits: {
+    five_hour: {used_percentage: 23.5, resets_at: ($now + 7290)},
+    seven_day: {used_percentage: 81, resets_at: ($now + 3 * 86400 + 4 * 3600 + 90)}}}' | COSTLINE_ASCII=1 "$sl" | strip)
+check "limits show percentage and time until reset" grep -q 'lim 5h 23% (2h1m) / 7d 81% (3d4h)' <<<"$out"
+out=$(payload s1 /p/a 0.1 | jq -c '. + {rate_limits: {seven_day: {used_percentage: 5, resets_at: 1}}}' | COSTLINE_ASCII=1 "$sl" | strip)
+check "missing window and past reset are left out" grep -q 'lim 7d 5%  |' <<<"$out"
 out=$(echo '{}' | "$sl" | strip)
 check "empty payload still renders" grep -q '\$0.00' <<<"$out"
 

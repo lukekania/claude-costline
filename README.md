@@ -3,7 +3,7 @@
 A status line for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) that keeps a
 **per-project cost ledger which survives transcript cleanup**.
 
-![costline status line: model, directory, branch, context, session cost with project total, duration](docs/statusline.png)
+![costline status line: model, directory, branch, context, usage limits, session cost with project total, duration](docs/statusline.png)
 
 Claude Code prices every session itself and shows the figure in `/cost`, but it only remembers
 what is still in `~/.claude/projects`, and those transcripts are deleted after 30 days
@@ -15,6 +15,9 @@ with no price table to maintain.
   computes it. New models work on day one.
 - **Project total in the status line.** `proj $45.52` is this project across all recorded sessions,
   including the one you are in.
+- **Usage limits.** `5h 23% (1h12m) · 7d 41% (3d4h)` is how much of the 5-hour and weekly limit is
+  used and when each resets. Shown only when Claude Code reports it: Pro, Max and Ultra subscribers, after
+  the first response of a session.
 - **Report.** `costline report` lists every project, most expensive first.
 - **Backfill.** Sessions the status line never saw (headless `claude -p`, sessions from before the
   install) are priced from their transcripts with a JSON price table: bundled defaults, the
