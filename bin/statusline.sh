@@ -79,7 +79,9 @@ branch=""
 if [ -n "$dir" ] && git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   branch=$(git -C "$dir" symbolic-ref --short HEAD 2>/dev/null || git -C "$dir" rev-parse --short HEAD 2>/dev/null)
 fi
-short="${dir/#$HOME/~}"
+short="$dir"
+# shellcheck disable=SC2088  # a literal ~ is wanted; ${dir/#$HOME/~} expands it back on bash 4+
+[[ "$dir" == "$HOME"* ]] && short="~${dir#"$HOME"}"
 
 pctcol() { if [ "$1" -ge 80 ]; then printf %s "$red"; elif [ "$1" -ge 50 ]; then printf %s "$amber"; else printf %s "$green"; fi; }
 ctxcol=$(pctcol "$pct")
