@@ -347,6 +347,7 @@ def main(argv=None):
     p = sub.add_parser("prices", help="show price sources and known models")
     p.add_argument("--refresh", action="store_true", help="fetch the LiteLLM table now")
     sub.add_parser("migrate", help="import pre-release ledgers")
+    ap.set_defaults(json=False)  # no command means report, which reads a.json
     a = ap.parse_args(argv)
     {"report": cmd_report, "project": cmd_project, "hook": cmd_hook, "backfill": cmd_backfill,
      "prices": cmd_prices, "migrate": cmd_migrate, None: cmd_report}[a.cmd](a)

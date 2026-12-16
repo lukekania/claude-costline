@@ -30,6 +30,20 @@ not what you were billed.
 
 ## Install
 
+As a Claude Code plugin:
+
+```
+/plugin marketplace add lukekania/claude-costline
+/plugin install costline@lukekania
+/costline:setup
+```
+
+`/costline:setup` runs the installer described below and takes the same options. A plugin cannot
+set the status line by itself, so this step is needed once, and again after a plugin update.
+Run `/costline:uninstall` before removing the plugin, or the status line setting stays behind.
+
+Or from a checkout:
+
 ```sh
 git clone https://github.com/lukekania/claude-costline.git
 cd claude-costline
