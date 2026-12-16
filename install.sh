@@ -26,6 +26,15 @@ for dep in jq python3 git; do
   command -v "$dep" >/dev/null || { echo "costline needs $dep on PATH" >&2; exit 1; }
 done
 
+# refuse before anything is copied
+current=""
+if [ -f "$settings" ]; then current=$(jq -r '.statusLine.command // ""' "$settings"); fi
+if [ -n "$current" ] && [[ "$current" != *costline* ]] && [ "$force" != 1 ]; then
+  echo "settings.json already has a status line: $current" >&2
+  echo "re-run with --force to replace it (a backup is kept)" >&2
+  exit 1
+fi
+
 mkdir -p "$target" "$claude/backups"
 if [ "$link" = 1 ]; then
   ln -sfn "$here/bin" "$target/bin"
@@ -42,12 +51,6 @@ statusline_cmd='~/.claude/costline/bin/statusline.sh'
 hook_cmd='python3 -I "$HOME/.claude/costline/bin/costline.py" hook'
 
 [ -f "$settings" ] || echo '{}' > "$settings"
-current=$(jq -r '.statusLine.command // ""' "$settings")
-if [ -n "$current" ] && [[ "$current" != *costline* ]] && [ "$force" != 1 ]; then
-  echo "settings.json already has a status line: $current" >&2
-  echo "re-run with --force to replace it (a backup is kept)" >&2
-  exit 1
-fi
 cp "$settings" "$claude/backups/settings.json.$(date +%Y%m%d-%H%M%S)"
 tmp=$(mktemp)
 jq --arg sl "$statusline_cmd" --arg hook "$hook_cmd" '
