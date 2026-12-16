@@ -1,0 +1,11 @@
+{
+  "name": "lukekania",
+  "owner": { "name": "lukekania" },
+  "plugins": [
+    {
+      "name": "costline",
+      "source": "./",
+      "description": "Status line with a per-project cost ledger that survives transcript cleanup."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "costline",
+  "description": "Status line with a per-project cost ledger that survives transcript cleanup. Run /costline:setup after installing.",
+  "author": { "name": "lukekania" },
+  "homepage": "https://github.com/lukekania/claude-costline",
+  "repository": "https://github.com/lukekania/claude-costline",
+  "license": "MIT"
+}
