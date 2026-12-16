@@ -81,5 +81,24 @@ out=$($py prices 2>&1)
 check "prices lists override and bundled sources" grep -q 'bundled prices.default.json.*overrides' <<<"$out"
 check "prices resolves test-model" grep -q '^test-model ' <<<"$out"
 
+# install.sh and uninstall.sh against a throwaway CLAUDE_HOME that already has a foreign status line and hook
+ch="$tmp/claude"; mkdir -p "$ch"; export CLAUDE_HOME="$ch"
+echo '{"statusLine":{"type":"command","command":"other.sh"},"hooks":{"SessionEnd":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}' > "$ch/settings.json"
+check "install refuses to replace a foreign status line" bash -c '! "$1/install.sh" --no-backfill' _ "$root"
+check "refused install leaves settings.json alone" test "$(jq -r .statusLine.command "$ch/settings.json")" = other.sh
+"$root/install.sh" --force --ascii --no-backfill >/dev/null 2>&1
+"$root/install.sh" --force --ascii --no-backfill >/dev/null 2>&1
+check "install --force --ascii sets the status line" \
+  test "$(jq -r .statusLine.command "$ch/settings.json")" = 'COSTLINE_ASCII=1 ~/.claude/costline/bin/statusline.sh'
+check "install keeps the foreign hook and adds its own once" \
+  test "$(jq -c '[.hooks.SessionEnd[].hooks[].command | test("costline.py")]' "$ch/settings.json")" = '[false,true]'
+check "install copies the scripts" test -x "$ch/costline/bin/statusline.sh" -a -f "$ch/costline/prices.default.json"
+check "install backs up settings.json" bash -c 'ls "$1"/backups/settings.json.*' _ "$ch"
+"$root/uninstall.sh" >/dev/null 2>&1
+check "uninstall removes status line and own hook, keeps the foreign hook" \
+  test "$(jq -c '[.statusLine, [.hooks.SessionEnd[].hooks[].command]]' "$ch/settings.json")" = '[null,["keep.sh"]]'
+check "uninstall deletes the scripts" test ! -e "$ch/costline"
+unset CLAUDE_HOME
+
 rm -rf "$tmp"
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails test(s) failed"; exit 1; fi

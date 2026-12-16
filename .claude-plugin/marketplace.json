@@ -1,6 +1,9 @@
 {
   "name": "lukekania",
-  "owner": { "name": "lukekania" },
+  "description": "costline: a Claude Code status line with a per-project cost ledger.",
+  "owner": {
+    "name": "lukekania"
+  },
   "plugins": [
     {
       "name": "costline",
